@@ -40,10 +40,23 @@ function Assert-Signature([string]$file, [string]$thumbprint, [bool]$selfSigned)
 $cert = $null
 $pfx = Join-Path $env:RUNNER_TEMP ('valet-signing-' + [guid]::NewGuid() + '.pfx')
 try {
-    [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:VALET_SIGN_PFX))
+    $encoded = $env:VALET_SIGN_PFX.Trim().Trim([char]0xfeff).Trim('"').Trim("'")
+    $encoded = $encoded -replace '-----BEGIN (?:PKCS12|PFX)-----|-----END (?:PKCS12|PFX)-----|\s', ''
+    $encoded = $encoded.Replace('-', '+').Replace('_', '/')
+    $encoded += '=' * ((4 - $encoded.Length % 4) % 4)
+    try {
+        [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($encoded))
+    } catch [FormatException] {
+        throw 'VALET_SIGN_PFX debe contener el PFX existente codificado en Base64.'
+    }
+    Remove-Variable encoded
     $password = ConvertTo-SecureString $env:VALET_SIGN_PASSWORD -AsPlainText -Force
-    $cert = @(Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password |
-        Where-Object HasPrivateKey)
+    try {
+        $cert = @(Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password |
+            Where-Object HasPrivateKey)
+    } catch {
+        throw 'Windows no pudo importar el PFX. Compruebe que VALET_SIGN_PFX contiene el PFX existente y que VALET_SIGN_PASSWORD es su contraseña.'
+    }
     if ($cert.Count -ne 1) { throw 'El PFX debe contener un único certificado con clave privada.' }
     $cert = $cert[0]
     $thumb = $cert.Thumbprint

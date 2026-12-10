@@ -27,6 +27,14 @@ jobs:
             choco install innosetup --version=6.4.3 -y --no-progress
             if ($LASTEXITCODE -ne 0) { throw 'Falló la instalación de Inno Setup.' }
           }
+      - name: Probar el instalador y la desinstalación antes de la firma
+        shell: pwsh
+        run: |
+          $staging = Join-Path $env:RUNNER_TEMP 'valet-installer-check'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc /DValetInstallerTest "/O$staging" installer/ValetXcaret.Experimental.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Falló la compilación del instalador de prueba.' }
+          ./scripts/Test-Installer.ps1 -Installer (Join-Path $staging 'ValetXcaret-Experimental-Setup.exe') -UnsignedTest
       - name: Firmar, generar instalador y verificar integridad
         shell: pwsh
         run: ./scripts/Build-SignedInstaller.ps1

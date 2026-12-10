@@ -16,8 +16,10 @@ UninstallDisplayIcon={app}\ValetXcaret.exe
 CloseApplications=yes
 RestartApplications=no
 DisableProgramGroupPage=yes
+#ifndef ValetInstallerTest
 SignTool=Valet
 SignedUninstaller=yes
+#endif
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"

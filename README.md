@@ -32,3 +32,20 @@ El flujo **Valet v0.5.5 Local Experimental** compila para Windows x64 con .NET 8
 firma con Authenticode SHA-256, comprueba ambos archivos y publica el artefacto en GitHub Actions.
 La firma del certificado autofirmado permite verificar el origen y la integridad del paquete.
 La aceptación en Smart App Control depende de la política y reputación de Windows.
+
+
+### Reutilizar el certificado de firma
+
+`VALET_SIGN_PFX` debe contener el PFX privado existente como Base64 y
+`VALET_SIGN_PASSWORD` debe contener la contraseña de exportación de ese PFX. Si
+GitHub Actions indica que no puede importar el PFX, puede actualizar el primer
+secreto desde el equipo que conserva el archivo, usando GitHub CLI autenticado.
+
+```powershell
+$archivo = Read-Host 'Ruta completa al PFX existente'
+[Convert]::ToBase64String([IO.File]::ReadAllBytes($archivo)) |
+  gh secret set VALET_SIGN_PFX --repo Moeees/Prueba-de-Xcaret
+```
+
+Después, vuelva a ejecutar el flujo de GitHub Actions. Mantenga el PFX y la contraseña
+en el equipo autorizado. El paquete de entrega solo incluye el certificado público.
