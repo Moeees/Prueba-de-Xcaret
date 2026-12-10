@@ -1,0 +1,53 @@
+name: Valet v0.5.5 Local Experimental
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-and-sign:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Probar reglas de negocio y almacenamiento
+        run: dotnet run --project tests/Valet.Tests.csproj -c Release
+      - name: Publicar la aplicación WinForms autocontenida
+        run: dotnet publish desktop/ValetDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false -o publish
+      - name: Preparar Inno Setup
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version=6.4.3 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Falló la instalación de Inno Setup.' }
+          }
+      - name: Firmar, generar instalador y verificar integridad
+        shell: pwsh
+        run: ./scripts/Build-SignedInstaller.ps1
+        env:
+          VALET_SIGN_PFX: ${{ secrets.VALET_SIGN_PFX }}
+          VALET_SIGN_PASSWORD: ${{ secrets.VALET_SIGN_PASSWORD }}
+      - name: Verificar instalación y desinstalación
+        shell: pwsh
+        run: ./scripts/Test-Installer.ps1
+      - uses: actions/upload-artifact@v4
+        id: delivery
+        with:
+          name: Valet-Xcaret-v0.5.5-Local-Experimental-Firmado
+          path: |
+            publish/ValetXcaret.exe
+            dist/ValetXcaret-Experimental-Setup.exe
+            dist/ValetXcaret-Public.cer
+          if-no-files-found: error
+          compression-level: 0
+      - name: Enlazar la descarga del artefacto
+        shell: pwsh
+        env:
+          ARTIFACT_URL: ${{ steps.delivery.outputs.artifact-url }}
+        run: Add-Content $env:GITHUB_STEP_SUMMARY "[Descargar Valet v0.5.5 Local Experimental firmado]($env:ARTIFACT_URL)"
